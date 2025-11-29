@@ -266,8 +266,11 @@ async fn send_reminder_notification(
     );
 
     info!(
-        "Sent reminder notification for {} (message_id: {}, key: {})",
-        meeting.name, message.id, meeting_key
+        "Sent reminder notification for {} (message_id: {}, key: {}, meeting_datetime: {})",
+        meeting.name,
+        message.id,
+        meeting_key,
+        meeting_datetime.format("%Y-%m-%d %H:%M")
     );
 
     Ok(())
@@ -284,10 +287,25 @@ async fn send_start_notification(
     let channel_id = ChannelId::new(config.discord.channel_id.parse()?);
 
     // Look up the reminder message to get attendees
+    // IMPORTANT: The reminder calculates meeting_datetime as (send_time + notification_hours_before)
+    // So we need to use the same calculation to find the matching key
+    let reminder_meeting_datetime = meeting_datetime
+        .checked_add_signed(chrono::Duration::hours(
+            meeting.notification_hours_before as i64,
+        ))
+        .unwrap();
+
     let reminder_key = format!(
         "{}-{}-reminder",
         meeting.name,
-        meeting_datetime.format("%Y%m%d")
+        reminder_meeting_datetime.format("%Y%m%d")
+    );
+
+    info!(
+        "Looking for reminder with key: {} (start meeting_datetime: {}, reminder meeting_datetime: {})",
+        reminder_key,
+        meeting_datetime.format("%Y-%m-%d %H:%M"),
+        reminder_meeting_datetime.format("%Y-%m-%d %H:%M")
     );
 
     let attendees = match responses.lock().await.get(&reminder_key) {

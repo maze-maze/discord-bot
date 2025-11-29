@@ -1,1 +1,8 @@
 .idea
+
+# Configuration with secrets
+config.yaml
+
+# Added by cargo
+/target
+Cargo.lock

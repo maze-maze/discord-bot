@@ -1,0 +1,16 @@
+[package]
+name = "mazemaze-discord-bot"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serenity = { version = "0.12", default-features = false, features = ["client", "gateway", "rustls_backend", "model"] }
+tokio = { version = "1.35", features = ["macros", "rt-multi-thread", "time"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"
+chrono = "0.4"
+chrono-tz = "0.8"
+tokio-cron-scheduler = "0.10"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"

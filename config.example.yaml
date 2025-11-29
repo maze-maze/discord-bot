@@ -1,0 +1,20 @@
+# Discord Bot Configuration
+discord:
+  token: "YOUR_DISCORD_BOT_TOKEN_HERE"
+  channel_id: "YOUR_CHANNEL_ID_HERE"
+
+# Team Information
+team:
+  name: "NewGradSalary.jp"
+
+# Meeting Schedules
+meetings:
+  - name: "定例ミーティング"  # Regular Meeting
+    description: "週次の定例ミーティングです。参加可否をリアクションしてください。"
+    time: "20:30"  # JST time (HH:MM format)
+    days:
+      - "Wednesday"
+      - "Thursday"
+      - "Saturday"
+    notification_hours_before: 12  # Send notification 12 hours before
+    color: 0x5865F2  # Discord Blurple color for embed

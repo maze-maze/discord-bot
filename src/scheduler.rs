@@ -177,8 +177,6 @@ async fn send_meeting_notification(
 ) -> anyhow::Result<()> {
     info!("Sending {:?} notification for {}", notification_type, meeting.name);
 
-    let channel_id = ChannelId::new(config.discord.channel_id.parse()?);
-
     // Get current JST time
     let now = chrono::Utc::now().with_timezone(&Tokyo);
 
@@ -197,20 +195,33 @@ async fn send_meeting_notification(
         }
     };
 
-    // Customize title and description based on notification type
-    let (title_icon, title_suffix, description_prefix) = match notification_type {
-        NotificationType::Reminder => (
-            "⏰",
-            "事前通知",
-            format!("{}時間後に開催されます。\n\n", meeting.notification_hours_before),
-        ),
-        NotificationType::Start => ("🔔", "開始通知", "ただいま開始です！\n\n".to_string()),
-    };
+    match notification_type {
+        NotificationType::Reminder => {
+            send_reminder_notification(meeting, config, http, responses, meeting_datetime).await
+        }
+        NotificationType::Start => {
+            send_start_notification(meeting, config, http, responses, meeting_datetime).await
+        }
+    }
+}
 
-    let full_description = format!("{}{}", description_prefix, meeting.description);
+/// Send a reminder notification with interactive buttons
+async fn send_reminder_notification(
+    meeting: &MeetingConfig,
+    config: &Config,
+    http: Arc<Http>,
+    responses: MeetingResponses,
+    meeting_datetime: chrono::DateTime<chrono_tz::Tz>,
+) -> anyhow::Result<()> {
+    let channel_id = ChannelId::new(config.discord.channel_id.parse()?);
+
+    let full_description = format!(
+        "{}時間後に開催されます。\n\n{}",
+        meeting.notification_hours_before, meeting.description
+    );
 
     let embed = CreateEmbed::new()
-        .title(format!("{} {} - {}", title_icon, meeting.name, title_suffix))
+        .title(format!("⏰ {} - 事前通知", meeting.name))
         .description(full_description)
         .field("チーム", &config.team.name, false)
         .field(
@@ -244,15 +255,10 @@ async fn send_meeting_notification(
     let message = channel_id.send_message(&http, builder).await?;
 
     // Store the message ID for tracking responses
-    let notification_type_str = match notification_type {
-        NotificationType::Reminder => "reminder",
-        NotificationType::Start => "start",
-    };
     let meeting_key = format!(
-        "{}-{}-{}",
+        "{}-{}-reminder",
         meeting.name,
-        meeting_datetime.format("%Y%m%d"),
-        notification_type_str
+        meeting_datetime.format("%Y%m%d")
     );
     responses.lock().await.insert(
         meeting_key.clone(),
@@ -260,11 +266,122 @@ async fn send_meeting_notification(
     );
 
     info!(
-        "Sent {} notification for {} (message_id: {}, key: {})",
-        notification_type_str, meeting.name, message.id, meeting_key
+        "Sent reminder notification for {} (message_id: {}, key: {})",
+        meeting.name, message.id, meeting_key
     );
 
     Ok(())
+}
+
+/// Send a start notification (no buttons, just mentions attendees)
+async fn send_start_notification(
+    meeting: &MeetingConfig,
+    config: &Config,
+    http: Arc<Http>,
+    responses: MeetingResponses,
+    meeting_datetime: chrono::DateTime<chrono_tz::Tz>,
+) -> anyhow::Result<()> {
+    let channel_id = ChannelId::new(config.discord.channel_id.parse()?);
+
+    // Look up the reminder message to get attendees
+    let reminder_key = format!(
+        "{}-{}-reminder",
+        meeting.name,
+        meeting_datetime.format("%Y%m%d")
+    );
+
+    let attendees = match responses.lock().await.get(&reminder_key) {
+        Some(reminder_response) => {
+            // Fetch the reminder message from Discord
+            let message_id = reminder_response.message_id.parse::<u64>()?;
+            match channel_id.message(&http, message_id).await {
+                Ok(msg) => {
+                    // Parse accepted users from the reminder embed
+                    if let Some(embed) = msg.embeds.first() {
+                        if embed.fields.len() > 2 {
+                            parse_user_mentions_from_field(&embed.fields[2].value)
+                        } else {
+                            Vec::new()
+                        }
+                    } else {
+                        Vec::new()
+                    }
+                }
+                Err(e) => {
+                    error!("Failed to fetch reminder message: {}", e);
+                    Vec::new()
+                }
+            }
+        }
+        None => {
+            info!("No reminder message found for {}, sending start without attendee list", meeting.name);
+            Vec::new()
+        }
+    };
+
+    let attendees_text = if attendees.is_empty() {
+        "参加者の回答がありません".to_string()
+    } else {
+        attendees.join(" ")
+    };
+
+    let full_description = format!("ただいま開始です！\n\n{}", meeting.description);
+
+    let embed = CreateEmbed::new()
+        .title(format!("🔔 {} - 開始通知", meeting.name))
+        .description(full_description)
+        .field("チーム", &config.team.name, false)
+        .field(
+            "開催日時",
+            format!(
+                "{} {}",
+                meeting_datetime.format("%Y年%m月%d日 (%a)"),
+                meeting.time
+            ),
+            false,
+        )
+        .field("参加予定メンバー", &attendees_text, false)
+        .color(meeting.color)
+        .timestamp(serenity::all::Timestamp::now());
+
+    // NO BUTTONS for start notification
+    let builder = CreateMessage::new().embed(embed);
+
+    let message = channel_id.send_message(&http, builder).await?;
+
+    // Store the message ID (though no interactions expected)
+    let meeting_key = format!(
+        "{}-{}-start",
+        meeting.name,
+        meeting_datetime.format("%Y%m%d")
+    );
+    responses.lock().await.insert(
+        meeting_key.clone(),
+        MeetingResponse::new(message.id.to_string()),
+    );
+
+    info!(
+        "Sent start notification for {} (message_id: {}, attendees: {})",
+        meeting.name,
+        message.id,
+        attendees.len()
+    );
+
+    Ok(())
+}
+
+/// Parse user mentions from embed field value
+fn parse_user_mentions_from_field(field_value: &str) -> Vec<String> {
+    if field_value.trim() == "なし" || field_value.trim().is_empty() {
+        return Vec::new();
+    }
+
+    field_value
+        .lines()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty() && line.starts_with("<@") && line.ends_with(">"))
+        .map(|line| line.to_string())
+        .collect()
 }
 
 fn parse_weekday(day: &str) -> Result<Weekday, String> {

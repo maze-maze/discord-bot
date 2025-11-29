@@ -156,15 +156,21 @@ meetings:
 2. It creates **two** scheduled jobs for each meeting day:
    - **Reminder job**: Runs `notification_hours_before` hours before the meeting
    - **Start job**: Runs when the meeting actually starts
-3. When a notification is triggered:
-   - The bot sends a rich embed message to the configured channel
-   - The message title indicates whether it's a reminder (⏰ 事前通知) or start notification (🔔 開始通知)
-   - The message includes two buttons: "✅ 参加" (Accept) and "❌ 不参加" (Decline)
-4. When members click the buttons:
-   - Their response is recorded
-   - The embed is updated in real-time to show all responses
-   - Members can change their response by clicking a different button
-5. Each notification (reminder and start) tracks responses independently
+
+### Reminder Notification (⏰ 事前通知)
+Sent 12 hours before the meeting:
+- Includes interactive buttons: "✅ 参加" (Accept) and "❌ 不参加" (Decline)
+- Members can click buttons to indicate attendance
+- The embed updates in real-time to show all responses
+- Members can change their response by clicking a different button
+- Uses Discord user mentions (`<@userid>`) to track responses
+
+### Start Notification (🔔 開始通知)
+Sent when the meeting starts:
+- **No interactive buttons** - read-only notification
+- Automatically mentions all members who accepted in the reminder
+- Serves as a final roll-call and meeting start announcement
+- Example: "参加予定メンバー: <@123456> <@789012> <@345678>"
 
 ## Stateless Architecture
 

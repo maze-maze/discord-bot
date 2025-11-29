@@ -19,11 +19,26 @@ Instead of storing usernames as plain text, we use Discord's user mention format
 3. **Accurate**: User IDs are immutable (unlike display names)
 4. **No Database**: All state lives in Discord messages
 
+## Notification Types
+
+### Reminder Notification (⏰ 事前通知)
+- Sent `notification_hours_before` hours before the meeting
+- **Interactive**: Has buttons for members to accept/decline
+- **Stateful in Discord**: Responses stored in the embed fields
+- Members can change their response at any time
+
+### Start Notification (🔔 開始通知)
+- Sent when the meeting actually starts
+- **Read-only**: No buttons, just informational
+- **Reads from Reminder**: Fetches the reminder message to get accepted users
+- Mentions all attendees who accepted in the reminder
+- Serves as final roll-call and meeting start announcement
+
 ## How It Works
 
-### 1. Initial Notification
+### 1. Reminder Notification Sent
 
-When a notification is sent:
+When a reminder is sent:
 ```
 参加予定: なし
 不参加: なし
@@ -61,6 +76,24 @@ Original user clicks "不参加":
 不参加: <@123456789012345678>
 <@987654321098765432>
 ```
+
+### 5. Start Notification
+
+When the meeting starts:
+- Bot looks up the reminder message ID from the responses HashMap
+- Fetches the reminder message from Discord
+- Parses the "参加予定" field to get accepted users
+- Creates a new message mentioning all attendees
+
+```
+🔔 定例ミーティング - 開始通知
+
+ただいま開始です！
+
+参加予定メンバー: <@123456789012345678> <@987654321098765432>
+```
+
+**No buttons** - this is read-only. All the state came from the reminder message.
 
 ## Implementation Details
 

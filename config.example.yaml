@@ -8,6 +8,9 @@ team:
   name: "NewGradSalary.jp"
 
 # Meeting Schedules
+# Note: For each meeting, TWO notifications will be sent:
+#   1. Reminder notification (notification_hours_before the meeting)
+#   2. Start notification (when the meeting actually starts)
 meetings:
   - name: "定例ミーティング"  # Regular Meeting
     description: "週次の定例ミーティングです。参加可否をリアクションしてください。"
@@ -16,5 +19,11 @@ meetings:
       - "Wednesday"
       - "Thursday"
       - "Saturday"
-    notification_hours_before: 12  # Send notification 12 hours before
+    notification_hours_before: 12  # Hours before meeting to send reminder (e.g., 12 = reminder at 08:30 for 20:30 meeting)
     color: 0x5865F2  # Discord Blurple color for embed
+
+# Debug Mode (optional)
+# Enables debug commands for testing notifications
+debug:
+  enabled: false  # Set to true to enable debug mode
+  command_prefix: "!debug"  # Command prefix for debug commands

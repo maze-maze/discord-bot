@@ -7,6 +7,29 @@ pub struct Config {
     pub discord: DiscordConfig,
     pub team: TeamConfig,
     pub meetings: Vec<MeetingConfig>,
+    #[serde(default)]
+    pub debug: DebugConfig,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct DebugConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_command_prefix")]
+    pub command_prefix: String,
+}
+
+impl Default for DebugConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            command_prefix: "!debug".to_string(),
+        }
+    }
+}
+
+fn default_command_prefix() -> String {
+    "!debug".to_string()
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

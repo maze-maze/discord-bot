@@ -71,6 +71,19 @@ A Discord bot for NewGradSalary.jp team that sends scheduled meeting notificatio
 
 ### 4. Build and Run
 
+Using [just](https://github.com/casey/just) (recommended):
+```bash
+# Setup config (first time only)
+just setup-config
+
+# Run the bot
+just start
+
+# Or run in development mode with logging
+just run
+```
+
+Or using cargo directly:
 ```bash
 # Build the project
 cargo build --release
@@ -78,6 +91,15 @@ cargo build --release
 # Run the bot
 cargo run --release
 ```
+
+**Available just commands:**
+- `just` - List all available commands
+- `just start` - Run bot in release mode with config validation
+- `just dev` - Run development workflow (format, lint, test, build)
+- `just test` - Run all tests
+- `just setup-config` - Create config.yaml from example
+
+See `justfile` for all available commands.
 
 ## Configuration
 
@@ -257,6 +279,50 @@ src/
 - `tokio-cron-scheduler`: Cron-based job scheduler
 - `chrono` & `chrono-tz`: Date/time handling with JST support
 - `serde` & `serde_yaml`: Configuration parsing
+
+### Development Workflow
+
+This project includes a `justfile` for common development tasks:
+
+```bash
+# Install just if you don't have it
+cargo install just
+
+# List all available commands
+just
+
+# Development workflow (format, lint, test, build)
+just dev
+
+# Run tests
+just test
+
+# Run with live reload (requires cargo-watch)
+just install-watch
+just watch
+
+# Check code formatting
+just fmt-check
+
+# Run linter
+just lint
+
+# Complete setup for new developers
+just setup
+```
+
+### Running Tests
+
+```bash
+# Run all tests
+just test
+
+# Run tests with output
+just test-verbose
+
+# Run a specific test
+just test-one test_parse_user_mentions_empty
+```
 
 ## Troubleshooting
 

@@ -4,9 +4,11 @@ A Discord bot for NewGradSalary.jp team that sends scheduled meeting notificatio
 
 ## Features
 
+- **Dual notifications**: Sends reminder 12h before AND when meeting starts
+- **Stateless architecture**: Attendance data stored in Discord messages - bot can restart without data loss
 - Scheduled meeting notifications in JST timezone
 - Rich embed messages with interactive buttons
-- Members can accept or decline meetings
+- Members can accept or decline meetings (using Discord user mentions)
 - Real-time response tracking displayed on the notification
 - Fully configurable via YAML file
 - Japanese language support
@@ -94,8 +96,12 @@ Each meeting can have:
 - `description`: Meeting description (Japanese supported)
 - `time`: Meeting time in JST (HH:MM format, 24-hour)
 - `days`: Array of weekdays (Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday)
-- `notification_hours_before`: How many hours before the meeting to send notification
+- `notification_hours_before`: How many hours before the meeting to send the reminder notification (e.g., 12 means reminder at 08:30 for a 20:30 meeting)
 - `color`: Embed color in hex format (e.g., 0x5865F2)
+
+**Note**: For each meeting, TWO notifications are sent:
+1. **Reminder notification** - Sent `notification_hours_before` hours before the meeting (e.g., 08:30 for a 20:30 meeting with 12 hours notice)
+2. **Start notification** - Sent when the meeting actually starts (e.g., 20:30)
 
 ### Adding Multiple Meetings
 
@@ -125,14 +131,109 @@ meetings:
 ## How It Works
 
 1. The bot reads `config.yaml` on startup
-2. It creates scheduled jobs for each meeting based on the configured days and times
-3. At the scheduled notification time (meeting time - notification_hours_before):
+2. It creates **two** scheduled jobs for each meeting day:
+   - **Reminder job**: Runs `notification_hours_before` hours before the meeting
+   - **Start job**: Runs when the meeting actually starts
+3. When a notification is triggered:
    - The bot sends a rich embed message to the configured channel
+   - The message title indicates whether it's a reminder (⏰ 事前通知) or start notification (🔔 開始通知)
    - The message includes two buttons: "✅ 参加" (Accept) and "❌ 不参加" (Decline)
 4. When members click the buttons:
    - Their response is recorded
    - The embed is updated in real-time to show all responses
    - Members can change their response by clicking a different button
+5. Each notification (reminder and start) tracks responses independently
+
+## Stateless Architecture
+
+This bot is designed to be **stateless** - all attendance data is stored directly in the Discord message embeds using user mentions (`<@userid>`).
+
+### Benefits
+
+- **No database required**: All state is stored in Discord messages
+- **Crash-resistant**: Bot can restart without losing any attendance data
+- **Portable**: Works across multiple servers without shared state
+- **Transparent**: You can see all responses directly in the message
+- **Clickable mentions**: User responses appear as clickable Discord mentions
+
+### How It Works
+
+When a user clicks a button:
+1. The bot reads the current attendance list from the embed fields
+2. Parses user mentions (e.g., `<@123456789>`) from the "参加予定" and "不参加" fields
+3. Updates the lists based on the button clicked
+4. Saves the updated lists back to the embed
+
+This means the message itself is the source of truth. Even if the bot restarts, it can still handle button clicks because it reads the current state from the message.
+
+### Example Embed Fields
+
+```
+参加予定
+<@123456789>
+<@987654321>
+
+不参加
+<@111222333>
+```
+
+These mentions are clickable in Discord and contain the user ID, making the system fully stateless.
+
+## Debug Mode
+
+Debug mode allows you to test notifications without waiting for scheduled times.
+
+### Enabling Debug Mode
+
+Add to your `config.yaml`:
+
+```yaml
+debug:
+  enabled: true
+  command_prefix: "!debug"
+```
+
+### Debug Commands
+
+Once enabled, you can use these commands in Discord:
+
+- `!debug help` - Show all available debug commands
+- `!debug list` - List all configured meetings with their indices
+- `!debug test <index> reminder` - Send a test reminder notification for a specific meeting
+- `!debug test <index> start` - Send a test start notification for a specific meeting
+- `!debug test all` - Send reminder notifications for all meetings
+
+### Examples
+
+```
+!debug list
+```
+Shows:
+```
+**登録されているミーティング:**
+
+**[0]** 定例ミーティング
+  時間: 20:30 JST
+  曜日: Wednesday, Thursday, Saturday
+  通知: 12時間前
+```
+
+```
+!debug test 0 reminder
+```
+Sends a test reminder notification for the first meeting (index 0)
+
+```
+!debug test 0 start
+```
+Sends a test start notification for the first meeting
+
+```
+!debug test all
+```
+Sends reminder notifications for all configured meetings
+
+**Note**: Debug commands only work when `debug.enabled: true` in your config file. This prevents accidental command execution in production.
 
 ## Timezone
 
@@ -170,7 +271,9 @@ src/
 
 ### Time is incorrect
 - The bot uses JST timezone - ensure your meeting times are set in JST
-- Notification time is calculated as: meeting_time - notification_hours_before
+- TWO notifications are sent:
+  - Reminder: meeting_time - notification_hours_before
+  - Start: meeting_time (when the meeting begins)
 
 ## License
 
@@ -184,12 +287,15 @@ NewGradSalary.jpチーム向けのDiscordボットです。スケジュールさ
 
 ## 機能
 
+- **2回の通知**: ミーティングの12時間前と開始時に通知を送信
+- **ステートレス設計**: 参加情報はDiscordメッセージ内に保存 - ボット再起動時もデータ消失なし
 - JST（日本標準時）でのスケジュール通知
 - インタラクティブなボタン付きのリッチエンベッドメッセージ
-- メンバーはミーティングへの参加/不参加を選択可能
+- メンバーはミーティングへの参加/不参加を選択可能（Discordメンション形式）
 - 通知にリアルタイムで反応が表示される
 - YAMLファイルで完全に設定可能
 - 日本語対応
+- **デバッグモード**: スケジュールを待たずに通知をテスト送信可能
 
 ## セットアップ手順
 
@@ -200,3 +306,23 @@ NewGradSalary.jpチーム向けのDiscordボットです。スケジュールさ
 2. チャンネルIDを取得
 3. `config.example.yaml`を`config.yaml`にコピーして編集
 4. `cargo run --release`で実行
+
+## デバッグモード
+
+通知のテスト送信が可能です。`config.yaml`に以下を追加:
+
+```yaml
+debug:
+  enabled: true
+  command_prefix: "!debug"
+```
+
+### 利用可能なコマンド
+
+- `!debug help` - ヘルプを表示
+- `!debug list` - ミーティング一覧を表示
+- `!debug test <番号> reminder` - リマインダー通知をテスト送信
+- `!debug test <番号> start` - 開始通知をテスト送信
+- `!debug test all` - 全てのリマインダー通知をテスト送信
+
+詳細は上記の英語ドキュメントを参照してください。

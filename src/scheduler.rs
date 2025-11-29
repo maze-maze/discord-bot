@@ -290,3 +290,76 @@ pub async fn send_test_notification(
 ) -> anyhow::Result<()> {
     send_meeting_notification(meeting, config, http, responses, notification_type).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_weekday_valid() {
+        assert_eq!(parse_weekday("Monday").unwrap(), Weekday::Mon);
+        assert_eq!(parse_weekday("Tuesday").unwrap(), Weekday::Tue);
+        assert_eq!(parse_weekday("Wednesday").unwrap(), Weekday::Wed);
+        assert_eq!(parse_weekday("Thursday").unwrap(), Weekday::Thu);
+        assert_eq!(parse_weekday("Friday").unwrap(), Weekday::Fri);
+        assert_eq!(parse_weekday("Saturday").unwrap(), Weekday::Sat);
+        assert_eq!(parse_weekday("Sunday").unwrap(), Weekday::Sun);
+    }
+
+    #[test]
+    fn test_parse_weekday_case_insensitive() {
+        assert_eq!(parse_weekday("monday").unwrap(), Weekday::Mon);
+        assert_eq!(parse_weekday("MONDAY").unwrap(), Weekday::Mon);
+        assert_eq!(parse_weekday("MoNdAy").unwrap(), Weekday::Mon);
+        assert_eq!(parse_weekday("wednesday").unwrap(), Weekday::Wed);
+        assert_eq!(parse_weekday("WEDNESDAY").unwrap(), Weekday::Wed);
+    }
+
+    #[test]
+    fn test_parse_weekday_invalid() {
+        assert!(parse_weekday("invalid").is_err());
+        assert!(parse_weekday("").is_err());
+        assert!(parse_weekday("Mon").is_err());
+        assert!(parse_weekday("Tue").is_err());
+        assert!(parse_weekday("2024-01-01").is_err());
+    }
+
+    #[test]
+    fn test_notification_type_debug() {
+        // Test that NotificationType can be cloned and copied
+        let reminder = NotificationType::Reminder;
+        let start = NotificationType::Start;
+
+        let reminder_copy = reminder;
+        let start_copy = start;
+
+        // Using the copies to ensure Copy trait works
+        match reminder_copy {
+            NotificationType::Reminder => assert!(true),
+            NotificationType::Start => panic!("Expected Reminder"),
+        }
+
+        match start_copy {
+            NotificationType::Start => assert!(true),
+            NotificationType::Reminder => panic!("Expected Start"),
+        }
+    }
+
+    #[test]
+    fn test_meeting_response_new() {
+        let response = MeetingResponse::new("msg123".to_string());
+        assert_eq!(response.message_id, "msg123");
+        assert_eq!(response.accepted.len(), 0);
+        assert_eq!(response.declined.len(), 0);
+    }
+
+    #[test]
+    fn test_meeting_response_clone() {
+        let response = MeetingResponse::new("msg123".to_string());
+        let cloned = response.clone();
+
+        assert_eq!(cloned.message_id, response.message_id);
+        assert_eq!(cloned.accepted.len(), response.accepted.len());
+        assert_eq!(cloned.declined.len(), response.declined.len());
+    }
+}

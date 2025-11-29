@@ -358,3 +358,77 @@ async fn main() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_user_mentions_empty() {
+        assert_eq!(parse_user_mentions("なし"), Vec::<String>::new());
+        assert_eq!(parse_user_mentions(""), Vec::<String>::new());
+        assert_eq!(parse_user_mentions("   "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_parse_user_mentions_single() {
+        let result = parse_user_mentions("<@123456789>");
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0], "<@123456789>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_multiple() {
+        let input = "<@123456789>\n<@987654321>\n<@111222333>";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 3);
+        assert_eq!(result[0], "<@123456789>");
+        assert_eq!(result[1], "<@987654321>");
+        assert_eq!(result[2], "<@111222333>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_with_whitespace() {
+        let input = "  <@123456789>  \n  <@987654321>  ";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0], "<@123456789>");
+        assert_eq!(result[1], "<@987654321>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_filters_invalid() {
+        let input = "<@123456789>\ninvalid line\n<@987654321>\nmore text";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0], "<@123456789>");
+        assert_eq!(result[1], "<@987654321>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_filters_incomplete() {
+        let input = "<@123456789>\n<@incomplete\n@987654321>\n<@111222333>";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0], "<@123456789>");
+        assert_eq!(result[1], "<@111222333>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_empty_lines() {
+        let input = "<@123456789>\n\n\n<@987654321>";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0], "<@123456789>");
+        assert_eq!(result[1], "<@987654321>");
+    }
+
+    #[test]
+    fn test_parse_user_mentions_real_discord_ids() {
+        let input = "<@123456789012345678>\n<@987654321098765432>";
+        let result = parse_user_mentions(input);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0], "<@123456789012345678>");
+        assert_eq!(result[1], "<@987654321098765432>");
+    }
+}
